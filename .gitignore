@@ -1,3 +1,6 @@
 ﻿index.html.backup-*
 inline-*.js
+check-*.js
 apply-photo-studio.ps1
+configure-shared-mode.ps1
+finalize-options.ps1
