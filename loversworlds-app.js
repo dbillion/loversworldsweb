@@ -68,7 +68,7 @@
       const title=document.createElement("strong");
       title.textContent=shared ? "This gallery is waiting for its first memory." : "Your story deserves to be seen.";
       const note=document.createElement("span");
-      note.textContent=shared ? "Select at least three photos to add a moment." : "Add at least three photographs to create your first parallax memory gallery.";
+      note.textContent=shared ? "Choose one or more photos to add a moment." : "Add photographs here to create your first parallax memory gallery.";
       empty.append(title,note); grid.append(empty); return;
     }
     for (const item of items) {
@@ -154,7 +154,7 @@
   mode.onchange=()=>{localStorage.setItem("ps_mode",mode.value);refresh();};
   $("psFiles").onchange=async e=>{
     const files=[...e.target.files];e.target.value="";
-    if(files.length<3){say("Please select at least 3 photographs together.");return;}
+    if(files.length<1){say("Choose at least one photograph.");return;}
     if(files.length>12){say("Please select no more than 12 photos per batch.");return;}
     const bad=files.find(f=>!/^image\/(jpeg|png|webp|gif)$/.test(f.type)||f.size>MAX_BYTES);
     if(bad){say("Unsupported or oversized file: "+bad.name+". Use JPG, PNG, WebP or GIF up to 8 MB each.");return;}
