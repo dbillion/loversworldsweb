@@ -65,7 +65,7 @@
 #photoOpenBtn{position:fixed;z-index:15;top:18px;right:18px;pointer-events:auto;background:rgba(85,20,75,.55)}
 @media(max-width:600px){#photoStudio{padding:14px}.ps-toolbar{align-items:stretch}.ps-toolbar>*{flex:1 1 100%}.ps-toolbar select{width:100%}#photoOpenBtn{top:auto;bottom:18px;right:14px}}
 @media(prefers-reduced-motion:reduce){.ps-card img{transition:none}}
-</style>
+\n.ps-auth,.ps-account,.ps-gallery-tools{margin:14px 0;padding:18px;border:1px solid rgba(255,160,210,.25);border-radius:18px;background:rgba(255,255,255,.055);display:flex;flex-wrap:wrap;gap:12px;align-items:center}.ps-auth{max-width:760px;margin:18px auto;justify-content:center;text-align:center}.ps-auth h3,.ps-auth p,.ps-auth small,.ps-auth-divider{flex:1 1 100%}.ps-auth h3{font:italic 26px Georgia,serif;color:#ffd0e8}.ps-auth p,.ps-auth small,.ps-help{color:#d6b8cf;line-height:1.55}.ps-auth input,.ps-create input,.ps-invite input{flex:1 1 220px;min-width:190px;background:#210d2b;color:white;border:1px solid #9a477d;border-radius:12px;padding:11px 13px}.ps-auth-divider{color:#eabbd6;font-size:12px}.ps-account{justify-content:space-between}.ps-gallery-tools{display:block}.ps-create,.ps-invite{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.ps-create select,.ps-gallery-tools select{background:#210d2b;color:white;border:1px solid #9a477d;border-radius:12px;padding:10px 12px}.ps-create select{min-width:180px}.ps-gallery-tools>label{display:block;color:#ffd0e8;margin:8px 0}.ps-gallery-tools #psGallerySelect{width:100%;margin-bottom:12px}.ps-help{margin:10px 2px;font-size:12px} [hidden]{display:none!important}\n</style>
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -96,13 +96,19 @@
 
 <button id="photoOpenBtn" type="button">âœ¦ Photo memories</button>
 <section id="photoStudio" aria-label="Photo memories studio"><div class="ps-shell">
-<header class="ps-head"><div><div class="ps-title">Our moments, in motion</div><div class="ps-sub">A little depth. A little magic. A lifetime of memories.</div></div><button class="ps-close" id="psClose" aria-label="Close photo studio">Ã—</button></header>
-<div class="ps-toolbar"><label for="psMode">Memory space</label><select id="psMode"><option value="private">Private â€” only this browser</option><option value="shared">Shared â€” everyone can see</option></select>
-<label class="ps-upload">ï¼‹ Add photographs <input id="psFiles" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><button id="psRefresh" type="button">â†» Refresh</button>
+<header class="ps-head"><div><div class="ps-title">Our moments, in motion</div><div class="ps-sub">A little depth. A little magic. A lifetime of memories.</div></div><button class="ps-close" id="psClose" aria-label="Close photo studio">×</button></header>
+<div class="ps-toolbar"><label for="psMode">Memory space</label><select id="psMode"><option value="private">Private — only this browser</option><option value="shared">Account galleries — private & invited</option></select>
+<label class="ps-upload">＋ Add photographs <input id="psFiles" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><button id="psRefresh" type="button">↻ Refresh</button>
 <span class="ps-status" id="psStatus" role="status">Choose a memory space and add at least 3 photos.</span><span class="ps-badge" id="psBadge">PRIVATE MODE</span></div>
-<div class="ps-config" id="psConfig"><input id="psSupabaseUrl" type="url" placeholder="Supabase project URL"><input id="psSupabaseKey" type="password" placeholder="Supabase anon / publishable key" autocomplete="off"><button id="psConnect" type="button">Connect shared gallery</button>
-<p class="ps-help">Shared mode needs a Supabase project and the setup SQL supplied with this site. Only use the public anon/publishable key here â€” never a service-role or secret key. Shared photos are visible to visitors.</p></div>
-<div class="ps-grid" id="psGrid"><div class="ps-empty"><strong>Your story deserves to be seen.</strong>Add at least two photographs to create your first parallax memory gallery.</div></div></div></section>
+<p class="ps-help" id="psPrivateHelp">Private mode stores your photographs only in this browser. They are not uploaded or visible to other people.</p>
+<div class="ps-auth" id="psLoginPanel" hidden><h3>Welcome to your memories</h3><p>Sign in once to keep your galleries available across your devices.</p><input id="psEmail" type="email" placeholder="Your email address" autocomplete="email"><button id="psSendMagicLink" type="button">Email me a sign-in link</button><div class="ps-auth-divider">or continue with</div><button id="psGoogle" type="button">Continue with Google</button><button id="psApple" type="button">Continue with Apple</button><small>Google and Apple require their provider credentials to be enabled in the Supabase project. Email sign-in is passwordless.</small></div>
+<div class="ps-account" id="psAccountPanel" hidden><span>Signed in as <strong id="psUserEmail"></strong></span><button id="psSignOut" type="button">Sign out</button></div>
+<div class="ps-gallery-tools" id="psGalleryPanel" hidden>
+<div class="ps-create"><input id="psNewGalleryName" type="text" maxlength="100" placeholder="Name your new gallery"><select id="psNewGalleryVisibility"><option value="private">Private — only me</option><option value="shared">Shared — invited members</option></select><button id="psCreateGallery" type="button">Create gallery</button></div>
+<div id="psCreateGalleryHint" class="ps-help">Create a gallery first. You can make it private or invite people to a shared gallery.</div>
+<div id="psGalleryTools" hidden><label for="psGallerySelect">Your galleries</label><select id="psGallerySelect"></select><div id="psInvitePanel" class="ps-invite" hidden><input id="psInviteEmail" type="email" placeholder="Invite by email address"><button id="psInvite" type="button">Invite member</button></div><p class="ps-help">Invited people must sign in using the invited email address. Their access is enforced by database and private-storage permissions.</p></div>
+</div>
+<div class="ps-grid" id="psGrid"><div class="ps-empty"><strong>Your story deserves to be seen.</strong>Add at least three photographs to create your first parallax memory gallery.</div></div></div></section>
 <div class="toast" id="toast"></div>
 <div id="diag"></div>
 
@@ -486,32 +492,8 @@
 
 </script>
 <script src="./supabase-config.js"></script>
-<script>
-(() => {
-const $=id=>document.getElementById(id),studio=$('photoStudio'),grid=$('psGrid'),status=$('psStatus'),mode=$('psMode');const MAX_FILES=12,MAX_BYTES=8*1024*1024;let dbPromise;
-const say=m=>status.textContent=m;
-const db=()=>dbPromise ||= new Promise((ok,no)=>{const q=indexedDB.open('our-universe-photo-memories',1);q.onupgradeneeded=()=>q.result.createObjectStore('photos',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
-async function localAll(){const d=await db();return new Promise((ok,no)=>{const q=d.transaction('photos').objectStore('photos').getAll();q.onsuccess=()=>ok(q.result.sort((a,b)=>a.created-b.created));q.onerror=()=>no(q.error)})}
-async function localPut(v){const d=await db();return new Promise((ok,no)=>{const q=d.transaction('photos','readwrite').objectStore('photos').put(v);q.onsuccess=()=>ok();q.onerror=()=>no(q.error)})}
-async function localDelete(id){const d=await db();return new Promise((ok,no)=>{const q=d.transaction('photos','readwrite').objectStore('photos').delete(id);q.onsuccess=()=>ok();q.onerror=()=>no(q.error)})}
-const cfg=()=>({url:localStorage.getItem('ps_sb_url')||(window.LOVERSWORLDS_SUPABASE&&window.LOVERSWORLDS_SUPABASE.url)||'',key:localStorage.getItem('ps_sb_key')||(window.LOVERSWORLDS_SUPABASE&&window.LOVERSWORLDS_SUPABASE.anonKey)||''}),headers=(x={})=>({apikey:cfg().key,Authorization:'Bearer '+cfg().key,...x});
-const safeName=n=>n.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g,'-').slice(-90)||'memory.jpg';
-async function sharedUpload(file){const c=cfg(),path=Date.now()+'-'+crypto.randomUUID()+'-'+safeName(file.name);const up=await fetch(c.url+'/storage/v1/object/memories/'+path,{method:'POST',headers:headers({'Content-Type':file.type,'x-upsert':'false'}),body:file});if(!up.ok)throw Error('Storage upload failed ('+up.status+'): '+(await up.text()).slice(0,180));const publicUrl=c.url+'/storage/v1/object/public/memories/'+path;const row=await fetch(c.url+'/rest/v1/gallery_photos',{method:'POST',headers:headers({'Content-Type':'application/json','Prefer':'return=minimal'}),body:JSON.stringify({filename:file.name,image_url:publicUrl})});if(!row.ok)throw Error('Gallery record failed ('+row.status+'): '+(await row.text()).slice(0,180))}
-async function sharedAll(){const c=cfg(),r=await fetch(c.url+'/rest/v1/gallery_photos?select=id,filename,image_url,created_at&order=created_at.desc&limit=100',{headers:headers()});if(!r.ok)throw Error('Could not load shared gallery ('+r.status+'). Check Supabase SQL and keys.');return r.json()}
-function render(items,shared=false){grid.replaceChildren();if(!items.length){const e=document.createElement('div');e.className='ps-empty';e.innerHTML='<strong>Your story deserves to be seen.</strong>Add at least two photographs to create your first parallax memory gallery.';grid.append(e);return}
-for(const item of items){const card=document.createElement('article');card.className='ps-card';const img=document.createElement('img');img.src=shared?item.image_url:item.url;img.alt=item.filename||'A shared memory';img.loading='lazy';const cap=document.createElement('div');cap.className='ps-card-caption';cap.textContent=(item.filename||'A beautiful moment').replace(/\.[^.]+$/,'');card.append(img,cap);
-if(!shared){const del=document.createElement('button');del.className='ps-delete';del.type='button';del.textContent='Ã—';del.title='Remove this photo';del.onclick=async()=>{await localDelete(item.id);await refresh()};card.append(del)}
-card.addEventListener('pointermove',e=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const r=card.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;card.style.transform='perspective(1000px) rotateY('+(x*9)+'deg) rotateX('+(-y*9)+'deg)';img.style.transform='scale(1.15) translate('+(-x*2.5)+'%,'+(-y*2.5)+'%)'});card.addEventListener('pointerleave',()=>{card.style.transform='';img.style.transform='scale(1.08)'});grid.append(card)}}
-async function refresh(){try{if(mode.value==='private'){const items=await localAll();render(items);say(items.length+' private photo(s) saved in this browser.');$('psBadge').textContent='PRIVATE MODE'}else{const c=cfg();if(!c.url||!c.key){render([]);say('Connect your Supabase project to load the shared gallery.');return}const items=await sharedAll();render(items,true);say(items.length+' shared photo(s) in this gallery.');$('psBadge').textContent='SHARED MODE'}}catch(e){say(e.message)}}
-$('photoOpenBtn').onclick=()=>{studio.classList.add('open');refresh()};$('psClose').onclick=()=>studio.classList.remove('open');
-mode.onchange=()=>{const s=mode.value==='shared';$('psConfig').classList.toggle('show',s);$('psBadge').textContent=s?'SHARED MODE':'PRIVATE MODE';localStorage.setItem('ps_mode',mode.value);refresh()};
-$('psConnect').onclick=async()=>{const url=$('psSupabaseUrl').value.trim().replace(/\/$/,''),key=$('psSupabaseKey').value.trim();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)||!key){say('Enter a valid Supabase project URL and public anon/publishable key.');return}localStorage.setItem('ps_sb_url',url);localStorage.setItem('ps_sb_key',key);say('Checking shared gallery connectionâ€¦');await refresh()};
-const saved=cfg();$('psSupabaseUrl').value=saved.url;$('psSupabaseKey').value=saved.key;const prior=localStorage.getItem('ps_mode');if(prior==='shared'){mode.value='shared';$('psConfig').classList.add('show')}
-$('psFiles').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(files.length<3){say('Please select at least 3 photographs together.');return}if(files.length>MAX_FILES){say('Please select no more than '+MAX_FILES+' photos per batch.');return}const bad=files.find(f=>!/^image\/(jpeg|png|webp|gif)$/.test(f.type)||f.size>MAX_BYTES);if(bad){say('Unsupported or oversized file: '+bad.name+'. Use JPG, PNG, WebP or GIF up to 8 MB each.');return}if(mode.value==='shared'&&!cfg().key){say('Connect Supabase before uploading to the shared gallery.');return}say('Preparing '+files.length+' photographsâ€¦');try{for(let i=0;i<files.length;i++){const f=files[i];if(mode.value==='private'){const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(f)});await localPut({id:crypto.randomUUID(),filename:f.name,url:data,created:Date.now()+i})}else await sharedUpload(f);say('Adding memoriesâ€¦ '+(i+1)+'/'+files.length)}say('Your photographs are ready. Let the memories move.');await refresh()}catch(err){say(err.message||'Upload failed.')}};
-$('psRefresh').onclick=refresh;
-setInterval(()=>{if(studio.classList.contains('open')&&mode.value==='shared'&&cfg().url&&cfg().key)refresh()},30000);
-})();
-</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./loversworlds-app.js"></script>
 
 </body>
 </html>

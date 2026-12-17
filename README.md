@@ -1,40 +1,53 @@
 # Loversworlds — Our Universe
 
-A cinematic 3D love-story experience with an optional multi-photo parallax gallery.
+A cinematic 3D love-story experience with private, account-based photo galleries and parallax memories.
 
-## Deploy
+## Live site
+https://dbillion.github.io/loversworldsweb/
 
-This is a static site and can be hosted on GitHub Pages. It does not need your Windows PC to stay on after deployment.
+## Accounts and galleries
+- Passwordless email sign-in (magic link).
+- Google and Apple sign-in buttons (each provider needs OAuth credentials enabled in Supabase Auth).
+- Private galleries are visible only to their owner.
+- Shared galleries are visible only to invited members.
+- Invitations are email-based. The recipient signs in using the exact invited email address; membership is accepted automatically.
+- Gallery photos use a PRIVATE Supabase Storage bucket, signed URLs and row-level security.
+- Members can upload; owners and uploaders can delete.
+- Photo metadata and gallery membership are protected by PostgreSQL RLS.
 
-## Photo Memories
+## Private browser mode
+Private mode remains available without signing in. Photos are stored only in the current browser's IndexedDB. They are not uploaded or visible to other users/devices. Clearing browser site data can remove them.
 
-Open **✦ Photo memories** in the top-right corner.
+## Upload limits
+JPG, PNG, WebP or GIF; maximum 8 MB per photo and 3–12 photos per batch. Storage bucket restrictions are enforced server-side for MIME type and file size.
 
-- **Private — only this browser:** choose at least 3 photos in one batch. They are stored in that browser's IndexedDB and are not uploaded anywhere. Other people/devices cannot see them. Clearing browser site data can remove them.
-- **Shared — everyone can see:** choose at least 3 photos in one batch. Photos are uploaded to a public Supabase Storage bucket and gallery metadata is stored in Supabase. All visitors using the same project configuration see the shared gallery.
+## Supabase project
+Project: loversworlds
+Region: eu-north-1 (EU)
+Project URL: https://ilouaifixzixxvygdnnl.supabase.co
 
-Limits: 2–12 photos per batch, JPG/PNG/WebP/GIF, maximum 8 MB each.
+The secure schema and private storage policies are provisioned in the connected Supabase project. `supabase-setup.sql` is the reproducible schema reference. The browser only contains the public publishable key; never put a service-role key in the website.
 
-## Enable Shared Mode
+### Required dashboard configuration before email links work reliably
+In Supabase Dashboard → Authentication → URL Configuration:
+- Site URL: `https://dbillion.github.io/loversworldsweb/`
+- Add Redirect URL: `https://dbillion.github.io/loversworldsweb/**`
 
-1. Create a Supabase project.
-2. Open the Supabase SQL Editor and run the contents of `supabase-setup.sql`.
-3. In Project Settings → API, copy the Project URL and the public anon/publishable key.
-4. Open the website → Photo memories → choose **Shared** → enter those two values → **Connect shared gallery**.
-5. To make Shared mode ready automatically for every visitor, fill in supabase-config.js with the Project URL and public anon/publishable key, then commit and push that file. Alternatively, each visitor can enter the project details in the setup panel. The URL and public key are safe to expose when RLS policies are correctly configured.
+Email passwordless sign-in uses Supabase's configured email delivery. For production delivery, configure a custom SMTP provider and appropriate rate limits.
 
-**Security note:** the supplied SQL intentionally enables anonymous public reads and uploads. The bucket is public, so uploaded photos are visible to anyone who can access the gallery or its image URLs. Do not upload sensitive images. Anonymous public upload endpoints can be abused; for a production public community, add CAPTCHA/rate limiting and moderation via a server-side function before opening uploads widely. Never use a Supabase service-role key in browser code.
+### Google and Apple one-click sign-in
+In Supabase Dashboard → Authentication → Providers:
+- Enable Google and provide its OAuth Client ID and Client Secret.
+- Enable Apple and provide its Services ID, Team ID, Key ID and private key.
+- Add the Supabase callback URL shown by the provider setup to each OAuth provider's allowed redirect/callback URLs.
+
+The buttons are wired in the website; provider credentials are not present in this repository. Do not commit provider secrets.
+
+## Cloudflare
+Cloudflare account is connected, but it currently has no Pages project or custom domain. The existing GitHub Pages deployment remains the production host until a Cloudflare Pages deployment is successfully connected.
 
 ## Preservation
-
-- Keep the GitHub repository public or private as desired; the published Pages site is independently accessible.
-- Keep a local backup of the original `index.html` (created automatically before the photo-studio patch).
+- The original Three.js scene is retained in `index.html`.
+- `index.original.html` preserves the untouched original experience.
 - Git history preserves earlier versions and allows rollback.
-- Private-mode photos live in each visitor's browser, not in GitHub or Supabase.
-- Shared-mode photos persist in Supabase until someone with project access deletes them or the project is removed. Export/backup the Supabase database and Storage bucket periodically.
-
-## Technology
-
-Original inline Three.js scene retained; photo studio uses IndexedDB for private mode and Supabase REST + Storage for shared mode. No visitor uploads are committed to GitHub.
-
-Original unmodified site is preserved in index.original.html in this repository; a timestamped backup also remains on the Windows PC.
+- Private-browser photos remain local; account-gallery photos are stored in Supabase and never committed to GitHub.

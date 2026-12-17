@@ -1,7 +1,5 @@
-// Optional site-wide shared gallery configuration.
-// Fill these with the Supabase Project URL and PUBLIC anon/publishable key
-// after running supabase-setup.sql. Never place a service-role key here.
+// Public browser configuration only. Never put a Supabase service-role key here.
 window.LOVERSWORLDS_SUPABASE = {
-  url: "",
-  anonKey: ""
+  url: "https://ilouaifixzixxvygdnnl.supabase.co",
+  anonKey: "sb_publishable_tApbriOWCeCz_10_v8nshA_-pX1WGLX"
 };

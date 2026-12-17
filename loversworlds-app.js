@@ -1,0 +1,217 @@
+(() => {
+  const $ = id => document.getElementById(id);
+  const PROJECT = window.LOVERSWORLDS_SUPABASE || {};
+  const URL = (PROJECT.url || "").replace(/\/$/, "");
+  const KEY = PROJECT.anonKey || "";
+  const REDIRECT = location.origin + location.pathname;
+  const MAX_FILES = 12, MAX_BYTES = 8 * 1024 * 1024;
+  const studio = $("photoStudio"), grid = $("psGrid"), status = $("psStatus");
+  const mode = $("psMode");
+  let dbPromise, client = null, session = null, currentGallery = null, galleries = [];
+  const say = message => { status.textContent = message; };
+  const db = () => dbPromise ||= new Promise((resolve, reject) => {
+    const req = indexedDB.open("our-universe-photo-memories", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("photos", { keyPath: "id" });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  async function localAll() {
+    const d = await db();
+    return new Promise((resolve, reject) => {
+      const q = d.transaction("photos").objectStore("photos").getAll();
+      q.onsuccess = () => resolve(q.result.sort((a,b) => a.created-b.created));
+      q.onerror = () => reject(q.error);
+    });
+  }
+  async function localPut(value) {
+    const d = await db();
+    return new Promise((resolve,reject) => {
+      const q=d.transaction("photos","readwrite").objectStore("photos").put(value);
+      q.onsuccess=resolve; q.onerror=()=>reject(q.error);
+    });
+  }
+  async function localDelete(id) {
+    const d=await db();
+    return new Promise((resolve,reject)=>{
+      const q=d.transaction("photos","readwrite").objectStore("photos").delete(id);
+      q.onsuccess=resolve; q.onerror=()=>reject(q.error);
+    });
+  }
+  const authHeaders = (extra={}) => ({
+    apikey: KEY, Authorization: "Bearer " + (session?.access_token || KEY), ...extra
+  });
+  const safeName = name => name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g,"-").slice(-90) || "memory.jpg";
+  function setAuthUI() {
+    $("psLoginPanel").hidden = !!session;
+    $("psAccountPanel").hidden = !session;
+    $("psGalleryPanel").hidden = !session;
+    $("psUserEmail").textContent = session?.user?.email || "";
+    $("psBadge").textContent = session ? "SIGNED IN" : "SIGN IN REQUIRED";
+  }
+  async function api(path, options={}) {
+    const response = await fetch(URL + path, {
+      ...options, headers: authHeaders(options.headers || {})
+    });
+    const body = await response.text();
+    if (!response.ok) {
+      let message = body;
+      try { const parsed=JSON.parse(body); message=parsed.msg || parsed.message || parsed.error_description || parsed.error || body; } catch {}
+      throw new Error(String(message).slice(0,240));
+    }
+    if (!body) return null;
+    try { return JSON.parse(body); } catch { return body; }
+  }
+  function render(items, shared=false) {
+    grid.replaceChildren();
+    if (!items.length) {
+      const empty=document.createElement("div"); empty.className="ps-empty";
+      const title=document.createElement("strong");
+      title.textContent=shared ? "This gallery is waiting for its first memory." : "Your story deserves to be seen.";
+      const note=document.createElement("span");
+      note.textContent=shared ? "Select at least three photos to add a moment." : "Add at least three photographs to create your first parallax memory gallery.";
+      empty.append(title,note); grid.append(empty); return;
+    }
+    for (const item of items) {
+      const card=document.createElement("article"); card.className="ps-card";
+      const img=document.createElement("img"); img.src=shared ? item.signedUrl : item.url;
+      img.alt=item.filename || "A beautiful memory"; img.loading="lazy";
+      const caption=document.createElement("div"); caption.className="ps-card-caption";
+      caption.textContent=(item.filename || "A beautiful moment").replace(/\.[^.]+$/,"");
+      card.append(img,caption);
+      if(!shared || item.uploaded_by===session?.user?.id || currentGallery?.owner_id===session?.user?.id){
+      const del=document.createElement("button"); del.className="ps-delete"; del.type="button";
+      del.textContent="×"; del.title="Delete this photo";
+      del.onclick=async()=>{ if(!confirm("Delete this photograph?")) return; try {
+        if(shared) {
+          await api("/rest/v1/gallery_photos?id=eq."+encodeURIComponent(item.id),{method:"DELETE"});
+          await api("/storage/v1/object/memories",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({prefixes:[item.storage_path]})});
+        } else await localDelete(item.id);
+        await refresh();
+      } catch(e) { say("Could not delete: "+e.message); }};
+      card.append(del);
+      }
+      card.addEventListener("pointermove",e=>{
+        if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+        const r=card.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+        card.style.transform="perspective(1000px) rotateY("+(x*9)+"deg) rotateX("+(-y*9)+"deg)";
+        img.style.transform="scale(1.15) translate("+(-x*2.5)+"%,"+(-y*2.5)+"%)";
+      });
+      card.addEventListener("pointerleave",()=>{card.style.transform="";img.style.transform="scale(1.08)";});
+      grid.append(card);
+    }
+  }
+  async function signedUrl(path) {
+    const result=await api("/storage/v1/object/sign/memories/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expiresIn:3600})});
+    const signed=result.signedURL || result.signedUrl;
+    return signed.startsWith("http") ? signed : URL + "/storage/v1" + signed;
+  }
+  async function loadGalleries() {
+    galleries=await api("/rest/v1/galleries?select=id,name,visibility,owner_id,created_at&order=created_at.desc") || [];
+    const select=$("psGallerySelect"), previous=currentGallery?.id || select.value;
+    select.replaceChildren();
+    for(const g of galleries){const opt=document.createElement("option");opt.value=g.id;opt.textContent=g.name+" · "+g.visibility;select.append(opt);}
+    currentGallery=galleries.find(g=>g.id===previous) || galleries[0] || null;
+    if(currentGallery) select.value=currentGallery.id;
+    $("psGalleryTools").hidden=!currentGallery;
+    $("psInvitePanel").hidden=!currentGallery || currentGallery.owner_id!==session?.user?.id;
+    $("psCreateGalleryHint").hidden=!!currentGallery;
+    if(currentGallery) await loadPhotos();
+    else {grid.replaceChildren();const e=document.createElement("div");e.className="ps-empty";e.textContent="Create your first gallery to begin.";grid.append(e);}
+  }
+  async function loadPhotos() {
+    if(!currentGallery){render([],true);return;}
+    const rows=await api("/rest/v1/gallery_photos?select=id,gallery_id,storage_path,filename,uploaded_by,created_at&gallery_id=eq."+currentGallery.id+"&order=created_at.desc&limit=100");
+    const items=await Promise.all(rows.map(async row=>({...row,signedUrl:await signedUrl(row.storage_path)})));
+    render(items,true);
+    say(items.length+" photograph(s) · "+currentGallery.name+" · secure member access");
+  }
+  async function refresh() {
+    try {
+      if(mode.value==="private") {
+        $("psPrivateHelp").hidden=false; $("psLoginPanel").hidden=true; $("psAccountPanel").hidden=true; $("psGalleryPanel").hidden=true;
+        render(await localAll()); $("psBadge").textContent="PRIVATE MODE";
+        say((await localAll()).length+" private photo(s) stored only in this browser.");
+        return;
+      }
+      $("psPrivateHelp").hidden=true;
+      if(!client){say("Shared galleries need a connection. Check the site configuration.");return;}
+      setAuthUI();
+      if(!session){render([]);say("Sign in to create, access or contribute to a gallery.");return;}
+      await client.rpc("accept_loversworlds_invites");
+      await loadGalleries();
+    } catch(e) { say(e.message || "Unable to load memories."); }
+  }
+  async function uploadShared(file,index,total) {
+    const path=currentGallery.id+"/"+session.user.id+"/"+Date.now()+"-"+crypto.randomUUID()+"-"+safeName(file.name);
+    await api("/storage/v1/object/memories/"+path,{method:"POST",headers:{"Content-Type":file.type,"x-upsert":"false"},body:file});
+    await api("/rest/v1/gallery_photos",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"return=minimal"},body:JSON.stringify({
+      gallery_id:currentGallery.id,storage_path:path,filename:file.name,uploaded_by:session.user.id
+    })});
+    say("Adding memories… "+(index+1)+"/"+total);
+  }
+  $("photoOpenBtn").onclick=()=>{studio.classList.add("open");refresh();};
+  $("psClose").onclick=()=>studio.classList.remove("open");
+  mode.onchange=()=>{localStorage.setItem("ps_mode",mode.value);refresh();};
+  $("psFiles").onchange=async e=>{
+    const files=[...e.target.files];e.target.value="";
+    if(files.length<3){say("Please select at least 3 photographs together.");return;}
+    if(files.length>12){say("Please select no more than 12 photos per batch.");return;}
+    const bad=files.find(f=>!/^image\/(jpeg|png|webp|gif)$/.test(f.type)||f.size>MAX_BYTES);
+    if(bad){say("Unsupported or oversized file: "+bad.name+". Use JPG, PNG, WebP or GIF up to 8 MB each.");return;}
+    try {
+      if(mode.value==="shared" && (!session || !currentGallery)){say("Sign in and select a gallery before uploading.");return;}
+      say("Preparing "+files.length+" photographs…");
+      for(let i=0;i<files.length;i++){
+        const f=files[i];
+        if(mode.value==="private"){
+          const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(f);});
+          await localPut({id:crypto.randomUUID(),filename:f.name,url:data,created:Date.now()+i});
+          say("Saving private memories… "+(i+1)+"/"+files.length);
+        } else await uploadShared(f,i,files.length);
+      }
+      say("Your photographs are ready. Let the memories move."); await refresh();
+    } catch(err){say("Upload failed: "+err.message);}
+  };
+  $("psSendMagicLink").onclick=async()=>{
+    const email=$("psEmail").value.trim();if(!email){say("Enter your email address first.");return;}
+    try {const {error}=await client.auth.signInWithOtp({email,options:{emailRedirectTo:REDIRECT}});if(error)throw error;say("Sign-in link sent to "+email+". Open it on this device to continue.");}
+    catch(e){say("Email sign-in failed: "+e.message);}
+  };
+  async function oauth(provider){
+    try {const {error}=await client.auth.signInWithOAuth({provider,options:{redirectTo:REDIRECT}});if(error)throw error;}
+    catch(e){say(provider+" sign-in is not ready yet: "+e.message+". Enable this provider in Supabase Auth and add its OAuth credentials.");}
+  }
+  $("psGoogle").onclick=()=>oauth("google");
+  $("psApple").onclick=()=>oauth("apple");
+  $("psSignOut").onclick=async()=>{await client.auth.signOut();session=null;setAuthUI();refresh();};
+  $("psCreateGallery").onclick=async()=>{
+    const name=$("psNewGalleryName").value.trim();if(!name){say("Give your gallery a name.");return;}
+    try {
+      const visibility=$("psNewGalleryVisibility").value;
+      const {data,error}=await client.rpc("create_loversworlds_gallery",{p_name:name,p_visibility:visibility});
+      if(error)throw error;
+      $("psNewGalleryName").value="";currentGallery=null;
+      await loadGalleries();say("Gallery created. "+(visibility==="shared"?"Invite people by email to collaborate.":"Only your account can access this gallery."));
+    } catch(e){say("Could not create gallery: "+e.message);}
+  };
+  $("psGallerySelect").onchange=async()=>{currentGallery=galleries.find(g=>g.id===$("psGallerySelect").value)||null;$("psInvitePanel").hidden=!currentGallery||currentGallery.owner_id!==session?.user?.id;await loadPhotos();};
+  $("psInvite").onclick=async()=>{
+    const email=$("psInviteEmail").value.trim();if(!email||!currentGallery)return;
+    try {
+      const {error}=await client.rpc("invite_loversworlds_member",{p_gallery_id:currentGallery.id,p_email:email});
+      if(error)throw error;
+      $("psInviteEmail").value="";
+      say("Invitation saved for "+email+". Ask them to sign in with that exact email; the gallery will appear automatically.");
+    } catch(e){say("Invite failed: "+e.message);}
+  };
+  $("psRefresh").onclick=refresh;
+  if(URL && KEY && window.supabase?.createClient){
+    client=window.supabase.createClient(URL,KEY,{auth:{flowType:"pkce",autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
+    client.auth.getSession().then(({data})=>{session=data.session;setAuthUI();refresh();});
+    client.auth.onAuthStateChange((_event,newSession)=>{session=newSession;setAuthUI();setTimeout(()=>refresh(),0);});
+  } else say("Supabase configuration is missing.");
+  const prior=localStorage.getItem("ps_mode");if(prior==="shared")mode.value="shared";
+  $("psPrivateHelp").hidden=mode.value!=="private";
+  if(mode.value==="shared")$("psConfig")?.classList.add("show");
+  setInterval(()=>{if(studio.classList.contains("open")&&mode.value==="shared"&&session)refresh();},30000);
+})();
