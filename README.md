@@ -44,7 +44,7 @@ In Supabase Dashboard → Authentication → Providers:
 The buttons are wired in the website; provider credentials are not present in this repository. Do not commit provider secrets.
 
 ## Cloudflare
-Cloudflare account is connected, but it currently has no Pages project or custom domain. The existing GitHub Pages deployment remains the production host until a Cloudflare Pages deployment is successfully connected.
+A Cloudflare Pages project named `loversworlds` has been created at https://loversworlds.pages.dev, but it has no deployment yet. Cloudflare returned an internal Git installation error when connecting the GitHub repository. The existing GitHub Pages deployment remains production until the GitHub integration is reinstalled or a direct Pages deployment is completed.
 
 ## Preservation
 - The original Three.js scene is retained in `index.html`.

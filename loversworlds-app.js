@@ -129,8 +129,8 @@
     try {
       if(mode.value==="private") {
         $("psPrivateHelp").hidden=false; $("psLoginPanel").hidden=true; $("psAccountPanel").hidden=true; $("psGalleryPanel").hidden=true;
-        render(await localAll()); $("psBadge").textContent="PRIVATE MODE";
-        say((await localAll()).length+" private photo(s) stored only in this browser.");
+        const privateItems=await localAll(); render(privateItems); $("psBadge").textContent="PRIVATE MODE";
+        say(privateItems.length+" private photo(s) stored only in this browser.");
         return;
       }
       $("psPrivateHelp").hidden=true;
@@ -190,7 +190,7 @@
       const visibility=$("psNewGalleryVisibility").value;
       const {data,error}=await client.rpc("create_loversworlds_gallery",{p_name:name,p_visibility:visibility});
       if(error)throw error;
-      $("psNewGalleryName").value="";currentGallery=null;
+      $("psNewGalleryName").value="";currentGallery={id:data};
       await loadGalleries();say("Gallery created. "+(visibility==="shared"?"Invite people by email to collaborate.":"Only your account can access this gallery."));
     } catch(e){say("Could not create gallery: "+e.message);}
   };
@@ -201,7 +201,7 @@
       const {error}=await client.rpc("invite_loversworlds_member",{p_gallery_id:currentGallery.id,p_email:email});
       if(error)throw error;
       $("psInviteEmail").value="";
-      say("Invitation saved for "+email+". Ask them to sign in with that exact email; the gallery will appear automatically.");
+      say("Invite record saved for "+email+". Send them the site link; they must sign in with that exact email to join.");
     } catch(e){say("Invite failed: "+e.message);}
   };
   $("psRefresh").onclick=refresh;
