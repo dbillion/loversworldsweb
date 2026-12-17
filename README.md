@@ -36,3 +36,5 @@ Limits: 2–12 photos per batch, JPG/PNG/WebP/GIF, maximum 8 MB each.
 ## Technology
 
 Original inline Three.js scene retained; photo studio uses IndexedDB for private mode and Supabase REST + Storage for shared mode. No visitor uploads are committed to GitHub.
+
+Original unmodified site is preserved in index.original.html in this repository; a timestamped backup also remains on the Windows PC.
