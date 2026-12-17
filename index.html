@@ -265,6 +265,7 @@ body.lw-modal-open .overlay{opacity:.08;pointer-events:none}
 }
 @media(prefers-reduced-motion:reduce){.lw-overlay.open,.lw-game-card::before,.lw-hearts span{animation:none}}
 </style>
+<style id="lw-session-notes-css">.lw-session-tools{margin:16px 0;padding:16px;border:1px solid rgba(255,143,199,.3);border-radius:16px;background:linear-gradient(145deg,rgba(74,22,66,.65),rgba(17,7,30,.82));text-align:left}.lw-session-tools label{display:block;color:#ffd0e8;font:italic 17px Georgia,serif;margin:10px 0 6px}.lw-session-tools textarea,.lw-custom-card textarea,.lw-custom-card input,.lw-poem-card textarea{display:block;width:100%;margin:7px 0;padding:11px;border:1px solid rgba(255,190,220,.25);border-radius:10px;background:rgba(0,0,0,.24);color:#fff}.lw-session-tools textarea,.lw-poem-card textarea{min-height:70px}.lw-private-note{margin:9px 0;padding:12px;border:1px solid rgba(255,190,220,.2);border-radius:10px;background:rgba(0,0,0,.16);white-space:pre-wrap}.lw-poem-card{margin-top:12px;padding:16px;border:1px solid rgba(255,200,45,.35);border-radius:16px;background:linear-gradient(140deg,rgba(79,35,78,.7),rgba(15,9,35,.88));text-align:center}.lw-poem-name{font:italic 22px Georgia,serif;color:#ffe9a8}.lw-poem{font:italic 17px/1.65 Georgia,serif;color:#f6dce9;margin:12px auto;max-width:620px}.lw-custom-card{margin-top:16px;padding:14px;border:1px dashed rgba(255,190,220,.4);border-radius:14px}.lw-session-tools .lw-note{font-size:12px;opacity:.8}@media(max-width:600px){.lw-session-tools{padding:12px}.lw-poem-card{padding:12px}}</style>
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -1632,6 +1633,7 @@ function kmRender(){const root=$('#km-root');const N=names();
         <button class="lw-btn" id="kmAgain">Play again</button></div></div>`;
   }
   root.innerHTML=html;
+ appendSessionTools(root,'knowme','Know-Me Quiz',km.phase==='a'?'A':km.phase==='b'?'B':'',km.phase==='reveal');
   const on=(id,fn)=>{const el=$('#'+id);if(el)el.onclick=fn};
   if(km.phase==='intro'){
     on('kmStartA',()=>{const sh=seededShuffle(KM_QS.map(q=>q.id),Date.now()%233280);
@@ -1730,6 +1732,7 @@ function mgRender(){const root=$('#mg-root');const N=names();const prompt=MG_PRO
         <button class="lw-btn" id="mgAgain">New prompt</button></div></div>`;
   }
   root.innerHTML=html;
+ appendSessionTools(root,'merge','One Flesh Merge',mg.phase==='a'?'A':mg.phase==='b'?'B':(mg.phase==='merge'?(mg.who.length%2?'B':'A'):''),mg.phase==='done');
   const on=(id,fn)=>{const el=$('#'+id);if(el)el.onclick=fn};
   if(mg.phase==='intro'){
     on('mgShuffle',()=>{mg.p=Math.floor(Math.random()*MG_PROMPTS.length);mgSave();mgRender()});
@@ -1786,13 +1789,12 @@ const WX=[{id:'sunny',label:'Sunny',ic:'☀️'},{id:'foggy',label:'Foggy',ic:'�
 {id:'stormy',label:'Stormy',ic:'⛈️'},{id:'hibernating',label:'Hibernating',ic:'🛌'},
 {id:'crisp',label:'Crisp',ic:'🍃'},{id:'warm',label:'Warm',ic:'🌤️'}];
 const WX_BY=Object.fromEntries(WX.map(w=>[w.id,w]));
-let wx=store.get('g:wx',null)||{entries:{},sel:null,line:''};
+let wx=store.get('g:wx',null)||{entries:{},sel:null,line:'',active:'mine'};wx.active=wx.active||'mine';
 function wxSave(){store.set('g:wx',wx)}
 function wxRender(){const root=$('#wx-root');const today=todayKey();
   const t=wx.entries[today]||{};const mine=t.mine||null,theirs=t.theirs||null;
   let html=`<div class="lw-card lw-center"><div class="lw-kicker">${today}</div>
-    <div class="lw-qtext" style="font-size:clamp(18px,2.6vw,24px)">How is your inner weather today?</div>
-    <div class="lw-wx-grid">${WX.map(w=>`<button class="lw-wx ${wx.sel===w.id?'sel':''}" data-w="${w.id}" aria-pressed="${wx.sel===w.id}">
+    <div class="lw-qtext" style="font-size:clamp(18px,2.6vw,24px)">How is your inner weather today?</div><p class="lw-note">Pass-device play: choose whose sky this is before selecting an emoji.</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0"><button class="lw-btn" id="wxPlayerA">Player 1 · my sky</button><button class="lw-btn" id="wxPlayerB">Player 2 · my sky</button></div><div class="lw-wx-grid">${WX.map(w=>`<button class="lw-wx ${wx.sel===w.id?'sel':''}" data-w="${w.id}" aria-pressed="${wx.sel===w.id}">
       <span class="ic">${w.ic}</span><span class="lb">${w.label}</span></button>`).join('')}</div>
     <input class="lw-input" id="wxLine" maxlength="80" placeholder="one line about your sky (optional)" value="${esc(wx.line)}" aria-label="One line about your day">
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
@@ -1817,14 +1819,22 @@ function wxRender(){const root=$('#wx-root');const today=todayKey();
       <span class="dt">${d.toLocaleDateString(undefined,{month:'short',day:'numeric'})}${key===today?' · today':''}</span>
       ${cell('mine')}${cell('theirs')}</div>`}
   html+='</div><p class="lw-note" style="margin-top:10px">Matching skies glow gold ✨ · empty days are just quiet, never a miss.</p></div>';
+  const WX_POEMS={sunny:['The Lantern-Heart','A little gold has found your window; your thoughts open like flowers. Carry one bright thing gently today.'],foggy:['The Quiet Cartographer','You walk where the edges blur, mapping the world one soft step at a time. Clarity can arrive without a hurry.'],stormy:['The Thunder Poet','There is weather moving through your sea, and even thunder has a language. Let kindness be the harbour light.'],hibernating:['The Moonlit Bear','Your heart has tucked itself beneath a quilt, saving its small fire for another dawn. Rest lets the roots grow deeper.'],crisp:['The Leaf Dancer','A bright breeze is turning your pages, shaking loose what need not stay. Change can feel like dancing.'],warm:['The Golden Hearth','There is a gentle glow behind your ribs, a hearth where silence feels welcome. One candle can soften a room.']};
+  const dayEntry=wx.entries[today]||{};const poemCard=(entry,who)=>{if(!entry)return '';const w=WX_BY[entry.w]||WX[0],po=WX_POEMS[entry.w]||WX_POEMS.sunny;return '<div class=\"lw-poem-card\"><div class=\"lw-kicker\">'+who+'</div><div style=\"font-size:34px\">'+w.ic+'</div><div class=\"lw-poem-name\">'+po[0]+'</div><div class=\"lw-poem\">'+po[1]+'</div>'+(entry.line?'<p class=\"lw-note\">“'+esc(entry.line)+'”</p>':'')+'</div>'};
+  if(dayEntry.mine||dayEntry.theirs){const match=dayEntry.mine&&dayEntry.theirs&&dayEntry.mine.w===dayEntry.theirs.w;html+='<div class=\"lw-card\" style=\"margin-top:16px\"><div class=\"lw-kicker\">the little forecast behind the emoji</div>'+poemCard(dayEntry.mine,'Player 1 · '+names().A)+poemCard(dayEntry.theirs,'Player 2 · '+names().B)+(match?'<div class=\"lw-poem-card\"><div class=\"lw-qtext\">✨ Two skies, one little constellation</div><p class=\"lw-note\">Your weather matches today. What would help this shared forecast feel brighter?</p><label>💬 Something we want to talk about</label><textarea id=\"wxTalk\" maxlength=400 placeholder=\"What would help us feel seen today?\">'+esc(dayEntry.talk||'')+'</textarea><label>🌷 One thing I want to praise in you</label><textarea id=\"wxPraise\" maxlength=400 placeholder=\"I noticed… and I appreciate…\">'+esc(dayEntry.praise||'')+'</textarea><label>💡 A gentle insight for us</label><textarea id=\"wxInsight\" maxlength=400 placeholder=\"Maybe today is reminding us…\">'+esc(dayEntry.insight||'')+'</textarea></div>':'<p class=\"lw-note\">Different skies can share one horizon. Ask what the other forecast needs today.</p>')+'</div>'}
+
   root.innerHTML=html;
+  $('#wxPlayerA').textContent=names().A+' · my sky';$('#wxPlayerB').textContent=names().B+' · my sky';
+  appendSessionTools(root,'weather','Inner Weather',wx.active==='theirs'?'B':'A',!!(wx.entries[today]&&wx.entries[today].mine&&wx.entries[today].theirs));
   root.querySelectorAll('.lw-wx').forEach(b=>b.onclick=()=>{wx.sel=b.dataset.w;wxSave();wxRender()});
+  const setWeatherPlayer=side=>{wx.active=side;const entry=(wx.entries[todayKey()]||{})[side];wx.sel=entry?entry.w:null;wx.line=entry?entry.line||'':'';wxSave();wxRender()};$('#wxPlayerA').onclick=()=>setWeatherPlayer('mine');$('#wxPlayerB').onclick=()=>setWeatherPlayer('theirs');
   const lineEl=$('#wxLine');if(lineEl)lineEl.addEventListener('input',()=>{wx.line=lineEl.value;wxSave()});
   $('#wxSave').onclick=()=>{if(!wx.sel){lwToast('Pick a sky first ☀️');return}
-    const t2=wx.entries[todayKey()]||{};t2.mine={w:wx.sel,line:(wx.line||'').trim()};
+    const t2=wx.entries[todayKey()]||{};t2[wx.active]={w:wx.sel,line:(wx.line||'').trim()};
     wx.entries[todayKey()]=t2;wxSave();wxRender();lwToast('Your sky is saved 💗')};
   $('#wxShare').onclick=()=>{if(!wx.sel){lwToast('Pick a sky first ☀️');return}
     copyText(shareLink('weather',{d:todayKey(),w:wx.sel,l:(wx.line||'').trim()}),'Their phone will open today’s sky 💌')};
+  ['wxTalk','wxPraise','wxInsight'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('input',()=>{const entry=wx.entries[todayKey()]||{};entry[id==='wxTalk'?'talk':id==='wxPraise'?'praise':'insight']=el.value;wx.entries[todayKey()]=entry;wxSave()})});
   $('#wxExport').onclick=()=>{const c=document.createElement('canvas');c.width=900;c.height=1400;
     const g=c.getContext('2d');
     const bg=g.createRadialGradient(450,0,60,450,700,900);bg.addColorStop(0,'#3a0f33');bg.addColorStop(1,'#080012');
@@ -1921,6 +1931,7 @@ function bnRender(){const root=$('#bn-root');const N=names();
         <button class="lw-btn" id="bnAgain">Play again</button></div></div>`;
   }
   root.innerHTML=html;
+ appendSessionTools(root,'values','Values Compass',bn.phase==='a'?'A':bn.phase==='b'?'B':'',bn.phase==='reveal');
   const on=(id,fn)=>{const el=$('#'+id);if(el)el.onclick=fn};
   if(bn.phase==='a'||bn.phase==='b'){const arr=bn.phase==='a'?bn.a:bn.b;
     root.querySelectorAll('.lw-bean-well').forEach(w=>{
@@ -1995,10 +2006,9 @@ function ctStart(){ct={order:seededShuffle(CT.map(c=>c.id),Date.now()%233280),i:
 function ctRender(){const root=$('#ct-root');const N=names();const C=()=>CT_BY[ct.order[ct.i]];
   let html='';
   if(!ct||ct.phase==='intro'){
-    html=`<div class="lw-card lw-center"><div class="lw-kicker">20 scenarios · fictional money only</div>
+    html=`<div class="lw-card lw-center"><div class="lw-kicker">20+ scenarios · fictional money only</div>
       <div class="lw-qtext">Talk about money before money talks.</div>
-      <p class="lw-note">Partner A picks privately for every card, then passes the phone or sends a link. Partner B does the same. Then you resolve each card together — every joint decision needs one tap from each of you.</p>
-      <button class="lw-btn lw-primary lw-big" id="ctStart" style="margin-top:16px">Shuffle the deck — ${esc(N.A)} first</button></div>`;
+      <p class="lw-note">Player 1 taps their name, answers privately, then passes the device to Player 2. Player 2 taps their name and answers independently. You can also use the share link on separate devices.</p><div class="lw-custom-card" style="margin:18px 0;text-align:left"><div class="lw-kicker">write your own card for this session</div><textarea id="ctCustomScenario" maxlength="300" placeholder="Describe a decision you would like to explore together…"></textarea><input id="ctCustom1" maxlength="100" placeholder="Choice 1"><input id="ctCustom2" maxlength="100" placeholder="Choice 2"><input id="ctCustom3" maxlength="100" placeholder="Choice 3 (optional)"><input id="ctCustom4" maxlength="100" placeholder="Choice 4 (optional)"><button class="lw-btn" id="ctAddCustom" type="button">Add our card to this deck +</button><p class="lw-note" id="ctCustomStatus">Your custom card joins this session’s shuffled deck only.</p></div><button class="lw-btn lw-primary lw-big" id="ctStart" style="margin-top:16px">Shuffle the deck — ${esc(N.A)} first</button></div>`;
   } else if(ct.phase==='a'||ct.phase==='b'){
     const who=ct.phase==='a'?N.A:N.B;const c=C();const picks=ct.phase==='a'?ct.a:ct.b;
     const done=ct.order.filter(id=>picks[id]!==undefined).length;
@@ -2014,7 +2024,7 @@ function ctRender(){const root=$('#ct-root');const N=names();const C=()=>CT_BY[c
       ${done<ct.order.length?'<p class="lw-note" style="margin-top:10px">You can finish early — unplayed cards stay open in the journal.</p>':''}</div>`;
   } else if(ct.phase==='share'){
     html=`<div class="lw-card lw-center"><div class="lw-qtext">${esc(N.A)}'s picks are in 🃏</div>
-      <div class="lw-share"><input readonly value="${esc(shareLink('cost',{order:ct.order,a:ct.a}))}" id="ctLink">
+      <div class="lw-share"><input readonly value="${esc(shareLink('cost',{order:ct.order,a:ct.a,custom:ct.order.filter(id=>String(id).startsWith('couple-')&&CT_BY[id]).map(id=>CT_BY[id])}))}" id="ctLink">
         <button class="lw-btn lw-gold" id="ctCopy">Copy link</button></div>
       <hr class="lw-hr"><p class="lw-note">— or pass the phone —</p>
       <button class="lw-btn lw-primary" id="ctPassBtn">Pass to ${esc(N.B)}</button></div>`;
@@ -2058,8 +2068,9 @@ function ctRender(){const root=$('#ct-root');const N=names();const C=()=>CT_BY[c
     </div>`;
   }
   root.innerHTML=html;
+ appendSessionTools(root,'cost','Cost-Counting Cards',ct&&ct.phase==='a'?'A':ct&&ct.phase==='b'?'B':'',ct&&ct.phase==='reveal');
   const on=(id,fn)=>{const el=$('#'+id);if(el)el.onclick=fn};
-  if(!ct||ct.phase==='intro'){on('ctStart',()=>{ctStart();ctRender()});return}
+  if(!ct||ct.phase==='intro'){on('ctAddCustom',()=>{const scenario=$('#ctCustomScenario').value.trim(),opts=[1,2,3,4].map(i=>$('#ctCustom'+i).value.trim()).filter(Boolean);if(!scenario||opts.length<2){lwToast('Add a scenario and at least two choices 💭');return}const id='couple-'+Date.now(),card={id:id,s:scenario,o:opts.slice(0,4)};CT.push(card);CT_BY[id]=card;$('#ctCustomStatus').textContent='Added! It will be part of this session’s deck.';lwToast('Your custom card is ready 💗')});on('ctStart',()=>{ctStart();ctRender()});return}
   if(ct.phase==='a'||ct.phase==='b'){
     root.querySelectorAll('.lw-opt').forEach(btn=>btn.onclick=()=>{
       (ct.phase==='a'?ct.a:ct.b)[C().id]=+btn.dataset.i;ctSave();ctRender()});
@@ -2109,8 +2120,14 @@ function ctRender(){const root=$('#ct-root');const N=names();const C=()=>CT_BY[c
 }
 function ctOpen(){ct=store.get('g:ct',ct);if(!ct||!ct.phase){ct=null;ctRender()}else ctRender();openOv('g-cost')}
 function ctReceive(p){if(!p||!Array.isArray(p.order)||!p.a)return false;
+  (Array.isArray(p.custom)?p.custom:[]).forEach(card=>{if(card&&typeof card.id==='string'&&card.id.startsWith('couple-')&&Array.isArray(card.o)&&!CT_BY[card.id]){CT.push(card);CT_BY[card.id]=card}});
+  if(p.order.some(id=>!CT_BY[id]))return false;
   ct={order:p.order,a:p.a,b:{},joint:{},lessons:{},phase:'b',i:0,focus:null,done:false};ctSave();return true}
 
+/* LW_BOTH_NOTES_AND_POEMS_V2 */
+function lwReadNotes(key){try{return JSON.parse(localStorage.getItem('lw:notes:'+key)||'{\"a\":\"\",\"b\":\"\",\"shared\":\"\"}')}catch(e){return {a:'',b:'',shared:''}}}
+function lwWriteNotes(key,data){try{localStorage.setItem('lw:notes:'+key,JSON.stringify(data))}catch(e){}}
+function appendSessionTools(root,key,title,owner,showBoth){if(!root||root.querySelector('.lw-session-tools'))return;const data=lwReadNotes(key),active=owner==='B'?'b':'a';const safe=v=>String(v||'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));const box=document.createElement('section');box.className='lw-session-tools';let priv='';if(showBoth){priv='<div class=\"lw-private-note\"><b>🔒 Player 1 private note</b><p>'+safe(data.a||'No note written.')+'</p></div><div class=\"lw-private-note\"><b>🔒 Player 2 private note</b><p>'+safe(data.b||'No note written.')+'</p></div>'}else if(owner==='A'||owner==='B'){priv='<label>🔒 '+(owner==='A'?'Player 1':'Player 2')+' private note</label><textarea data-private-note maxlength=1000 placeholder=\"A thought just for your own eyes…\"></textarea>'}else{priv='<p class=\"lw-note\">Private notes appear during each player’s turn.</p>'}box.innerHTML='<div class=\"lw-kicker\">little things worth keeping</div>'+priv+'<label>💌 A note for both of you</label><textarea data-shared-note maxlength=1200 placeholder=\"Write a message you can keep together…\"></textarea><div style=\"display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px\"><button type=\"button\" class=\"lw-btn\" data-clear-notes>Clear notes</button><button type=\"button\" class=\"lw-btn lw-gold\" data-print-keepsake>Print / save as PDF ↗</button></div><p class=\"lw-note\">Notes are saved in this browser for this game. The PDF includes both private notes and your shared note.</p>';root.appendChild(box);const shared=box.querySelector('[data-shared-note]');shared.value=data.shared||'';shared.addEventListener('input',()=>{data.shared=shared.value;lwWriteNotes(key,data)});const privInput=box.querySelector('[data-private-note]');if(privInput){privInput.value=data[active]||'';privInput.addEventListener('input',()=>{data[active]=privInput.value;lwWriteNotes(key,data)})}box.querySelector('[data-clear-notes]').onclick=()=>{if(!confirm('Clear the private and shared notes for this game?'))return;lwWriteNotes(key,{a:'',b:'',shared:''});appendSessionTools(root,key,title,owner,showBoth)};box.querySelector('[data-print-keepsake]').onclick=()=>{data.shared=shared.value;if(privInput)data[active]=privInput.value;lwWriteNotes(key,data);const clone=root.cloneNode(true),tools=clone.querySelector('.lw-session-tools');if(tools)tools.remove();const w=window.open('','_blank');if(!w){lwToast('Allow pop-ups to create your keepsake PDF 💗');return}const escHtml=v=>safe(v).replace(/\n/g,'<br>');w.document.open();w.document.write('<!doctype html><html><head><meta charset=\"utf-8\"><title>'+safe(title)+'</title><style>body{font:16px/1.65 Georgia,serif;color:#2c1930;max-width:850px;margin:36px auto;padding:0 26px}h1{font:italic 34px Georgia,serif;color:#9a326c;border-bottom:1px solid #e8bfd5;padding-bottom:12px}.notes{margin-top:28px;padding:18px;border:1px solid #dca9c7;border-radius:12px;background:#fff8fc}.notes h2{font:italic 22px Georgia,serif;color:#9a326c}.note{white-space:pre-wrap;margin:12px 0}@media print{body{margin:15mm auto}}</style></head><body><h1>'+safe(title)+'</h1><div>'+escHtml(clone.innerText||clone.textContent||'')+'</div><section class=\"notes\"><h2>Our private thoughts</h2><p class=\"note\"><b>Player 1:</b><br>'+escHtml(data.a||'No note written.')+'</p><p class=\"note\"><b>Player 2:</b><br>'+escHtml(data.b||'No note written.')+'</p><h2>A note for both of us</h2><p class=\"note\">'+escHtml(data.shared||'No shared note written.')+'</p></section><p style=\"margin-top:30px;color:#987b8d;font-size:12px\">Made together · Loversworlds</p><script>window.onload=()=>setTimeout(()=>window.print(),300)<\\/script></body></html>');w.document.close()}}
 /* ================= ROUTER & BOOT ================= */
 const OPEN={knowme:kmOpen,merge:mgOpen,weather:wxOpen,beans:bnOpen,cost:ctOpen};
 function handleHash(){const m=location.hash.match(/^#\/(\w+)\?s=(.+)$/);if(!m)return;
