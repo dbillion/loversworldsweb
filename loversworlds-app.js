@@ -239,7 +239,7 @@
   $("psGuestInvite").onclick=async()=>{
     if(!currentGallery||currentGallery.visibility!=="shared"){say("Select a shared gallery first.");return;}
     const button=$("psGuestInvite");button.disabled=true;
-    try{const {data,error}=await client.rpc("create_loversworlds_guest_invite",{p_gallery_id:currentGallery.id});if(error)throw error;const link=new URL(location.href);link.searchParams.set("join",data);
+    try{const {data,error}=await client.rpc("create_loversworlds_guest_invite",{p_gallery_id:currentGallery.id});if(error)throw error;const link=new window.URL(location.href);link.searchParams.set("join",data);
       try{await navigator.clipboard.writeText(link.toString());say("One-use guest invitation copied. It expires in 7 days. Send it to your partner.");}
       catch{prompt("Copy this one-use guest invitation link:",link.toString());say("Guest invitation created. It expires in 7 days.");}
     }catch(e){say("Could not create guest invitation: "+e.message);}finally{button.disabled=false;}
