@@ -331,7 +331,7 @@ body.lw-modal-open .overlay{opacity:.08;pointer-events:none}
 <div class="ps-gallery-tools" id="psGalleryPanel" hidden>
 <div class="ps-create"><input id="psNewGalleryName" type="text" maxlength="100" placeholder="Name your new gallery"><select id="psNewGalleryVisibility"><option value="private">Private — only me</option><option value="shared">Shared — invited members</option></select><button id="psCreateGallery" type="button">Create gallery</button></div>
 <div id="psCreateGalleryHint" class="ps-help">Create a gallery first. You can make it private or invite people to a shared gallery.</div>
-<div id="psGalleryTools" hidden><label for="psGallerySelect">Your galleries</label><select id="psGallerySelect"></select><div id="psInvitePanel" class="ps-invite" hidden><button id="psGuestInvite" type="button">Copy guest invitation link</button><div id="psOwnerEmailInvite"><input id="psInviteEmail" type="email" placeholder="Invite by email address"><button id="psInvite" type="button">Invite member</button></div><p class="ps-help">Guest links are single-use and expire after 7 days. Your partner can open the link, create a guest account, and join this shared gallery.</p><button id="psEnableNotifications" type="button">Enable browser notifications</button></div><p class="ps-help" id="psLiveStatus" role="status">Live updates connect when a shared gallery is selected.</p></div>
+<div id="psGalleryTools" hidden><label for="psGallerySelect">Your galleries</label><select id="psGallerySelect"></select><div id="psInvitePanel" class="ps-invite" hidden><button id="psGuestInvite" type="button">Copy guest invitation link</button><div id="psOwnerEmailInvite"><input id="psInviteEmail" type="email" placeholder="Invite by email address"><button id="psInvite" type="button">Invite member</button></div><p class="ps-help">Guest links are single-use and expire after 7 days. Your partner can open the link, create a guest account, and join this shared gallery.</p><button id="psEnableNotifications" type="button">Enable browser notifications</button></div><p class="ps-help" id="psLiveStatus" role="status">Live updates connect when a shared gallery is selected.</p><p class="ps-help" id="psPresenceStatus" aria-live="polite">Partner presence appears when they join.</p></div>
 </div>
 <section id="lwStoryPanel" hidden style="margin:18px 0;padding:24px;border:1px solid #a34d82;border-radius:22px;background:linear-gradient(145deg,#35122f,#14091f)">
 <h2 style="font:italic 34px Georgia;color:#ffd0e8">How Our Story Began</h2><p class="ps-help">The first move, the question, the YES, and the little moments that made you two.</p>
@@ -349,7 +349,7 @@ body.lw-modal-open .overlay{opacity:.08;pointer-events:none}
 <label>Partner 1 tells their version<textarea id="lsStoryA" maxlength="6000"></textarea></label><label>Partner 2 tells their version<textarea id="lsStoryB" maxlength="6000"></textarea></label>
 <label class="wide">Our shared story<textarea id="lsShared" maxlength="10000" placeholder="Bring both memories togetherâ€¦"></textarea></label>
 <label>Milestone 1<input id="lsMilestone1" maxlength="300" placeholder="First date â€” 12 June 2024"></label><label>Milestone 2<input id="lsMilestone2" maxlength="300" placeholder="First trip, first I love youâ€¦"></label><label>Milestone 3<input id="lsMilestone3" maxlength="300" placeholder="A moment to keep forever"></label>
-</div><div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px"><span id="lsStatus" role="status" style="margin-right:auto;color:#f4c8df;font-size:12px">Private draft Â· this browser</span><button id="lsPrint" type="button">Print / save PDF</button><button id="lsSave" type="button">Save our story</button></div>
+</div><div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px"><span id="lsTypingStatus" aria-live="polite" style="color:#ffd0e8;font-size:12px;margin-right:8px"></span><span id="lsStatus" role="status" style="margin-right:auto;color:#f4c8df;font-size:12px">Private draft Â· this browser</span><button id="lsPrint" type="button">Print / save PDF</button><button id="lsSave" type="button">Save our story</button></div>
 <p class="ps-help">Private drafts stay on this device. Shared stories sync to a signed-in shared gallery and are visible only to its members.</p></section><div class="ps-grid" id="psGrid"><div class="ps-empty"><strong>Your story deserves to be seen.</strong>Add one or more photographs to create your first parallax memory gallery.</div></div></div></section>
 <div class="car-hint" id="carHint">
   <span>🎠 drag to spin · click a card</span>
@@ -1459,7 +1459,7 @@ body.lw-modal-open .overlay{opacity:.08;pointer-events:none}
 </script>
 <script src="./supabase-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./loversworlds-app.js?v=live-collaboration-20261223b"></script>
+<script src="./loversworlds-app.js?v=live-presence-typing-20261223"></script>
 
 <script>
 /* love games : arcade of us */

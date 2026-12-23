@@ -22,7 +22,24 @@
       const row=payload.new||payload.old||{};
       if(row.uploaded_by!==session?.user?.id){const action=payload.eventType==="INSERT"?"added a photograph":payload.eventType==="DELETE"?"removed a photograph":"updated a photograph";notifyPartner("A new Loversworlds update","Your partner "+action+".");}
       try{await loadPhotos();}catch(e){say("Live update received; refresh to reload photos: "+e.message);}
-    }).subscribe(state=>{const live=$("psLiveStatus");if(live&&activeRealtimeGallery===galleryId)live.textContent=state==="SUBSCRIBED"?"● Live updates connected":state==="CHANNEL_ERROR"?"Live updates reconnecting…":"Connecting live updates…";});
+    }).on("presence",{event:"sync"},()=>{
+      const state=galleryChannel?.presenceState?.()||{};
+      const ids=new Set(Object.values(state).flat().map(p=>p.user_id).filter(id=>id&&id!==session?.user?.id));
+      const el=$("psPresenceStatus");if(el)el.textContent=ids.size?(ids.size+" partner"+(ids.size===1?"":"s")+" online"):"Waiting for your partner";
+    }).on("broadcast",{event:"story-typing"},message=>{
+      if(message.payload?.user_id===session?.user?.id)return;
+      const el=$("lsTypingStatus");if(!el)return;
+      clearTimeout(window.__lwTypingTimer);
+      if(message.payload?.typing===false){el.textContent="";return;}
+      el.textContent="Your partner is writing…";
+      window.__lwTypingTimer=setTimeout(()=>{el.textContent="";},3500);
+    }).subscribe(async state=>{
+      const live=$("psLiveStatus");
+      if(live&&activeRealtimeGallery===galleryId)live.textContent=state==="SUBSCRIBED"?"● Live updates connected":state==="CHANNEL_ERROR"?"Live updates reconnecting…":"Connecting live updates…";
+      if(state==="SUBSCRIBED"&&activeRealtimeGallery===galleryId){
+        try{await galleryChannel.track({user_id:session.user.id,online_at:new Date().toISOString()});}catch(e){const el=$("psPresenceStatus");if(el)el.textContent="Live presence unavailable";}
+      }
+    });
   }
   async function joinPendingGuestInvite() {
     const token=sessionStorage.getItem("lw_pending_guest_invite");if(!token||!session||joiningInvite)return;joiningInvite=true;
@@ -284,7 +301,19 @@
       try{put(JSON.parse(localStorage.getItem(key())||'{}'));}catch{}status('Private draft Â· saved only in this browser.');
     };
     $('lwStoryToggle').onclick=()=>{$('lwStoryPanel').hidden=!$('lwStoryPanel').hidden;if(!$('lwStoryPanel').hidden)load();};
-    ids.forEach(id=>$(id).addEventListener('input',()=>localStorage.setItem(key(),JSON.stringify(get()))));
+    let lastTypingBroadcast=0;
+    ids.forEach(id=>{
+      $(id).addEventListener('input',()=>{
+        localStorage.setItem(key(),JSON.stringify(get()));
+        if(mode.value==="shared"&&session&&currentGallery&&galleryChannel&&Date.now()-lastTypingBroadcast>900){
+          lastTypingBroadcast=Date.now();
+          galleryChannel.send({type:"broadcast",event:"story-typing",payload:{user_id:session.user.id,typing:true}});
+        }
+      });
+      $(id).addEventListener('blur',()=>{
+        if(mode.value==="shared"&&session&&galleryChannel)galleryChannel.send({type:"broadcast",event:"story-typing",payload:{user_id:session.user.id,typing:false}});
+      });
+    });
     $('psGallerySelect').addEventListener('change',()=>{if(!$('lwStoryPanel').hidden)load();});
     $('lsSave').onclick=async()=>{
       const d=get();localStorage.setItem(key(),JSON.stringify(d));
