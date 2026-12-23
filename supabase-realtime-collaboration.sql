@@ -43,7 +43,7 @@ begin
     where token_hash = encode(sha256(convert_to(trim(p_token), 'UTF8')), 'hex') for update;
   if not found then raise exception 'This guest invitation link is invalid or has expired'; end if;
   if v_invite.expires_at <= now() then raise exception 'This guest invitation link has expired'; end if;
-  if v_invite.accepted_at is not null and v_invite.accepted_by <> auth.uid() then
+  if v_invite.accepted_at is not null and v_invite.accepted_by is distinct from auth.uid() then
     raise exception 'This guest invitation has already been used';
   end if;
   select visibility into v_visibility from public.galleries where id = v_invite.gallery_id;
