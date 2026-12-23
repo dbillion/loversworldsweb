@@ -210,6 +210,46 @@
     client.auth.getSession().then(({data})=>{session=data.session;setAuthUI();refresh();});
     client.auth.onAuthStateChange((_event,newSession)=>{session=newSession;setAuthUI();setTimeout(()=>refresh(),0);});
   } else say("Supabase configuration is missing.");
+  function initRelationshipStory(){
+    const ids=['lsTitle','lsMetOn','lsWhere','lsFirst','lsAsked','lsYes','lsWait','lsUnit','lsMessage','lsDate','lsImpressionA','lsImpressionB','lsTurning','lsStoryA','lsStoryB','lsShared','lsMilestone1','lsMilestone2','lsMilestone3'];
+    const get=()=>Object.fromEntries(ids.map(id=>[id,$(id).value]));
+    const put=d=>ids.forEach(id=>{if(d&&d[id]!==undefined)$(id).value=d[id]??'';});
+    const key=()=>'lw:story:'+((currentGallery&&currentGallery.id)||'private');
+    const status=m=>$('lsStatus').textContent=m;
+    let liveChannel=null;
+    const load=async()=>{
+      if(liveChannel){client.removeChannel(liveChannel);liveChannel=null;}
+      if(mode.value==='shared'&&session&&currentGallery){
+        try{const q=await client.from('relationship_stories').select('*').eq('gallery_id',currentGallery.id).maybeSingle();if(q.error)throw q.error;
+          if(q.data){const r=q.data;put({lsTitle:r.title,lsMetOn:r.met_on,lsWhere:r.where_met,lsFirst:r.first_move_by,lsAsked:r.asked_first_by,lsYes:r.yes_by,lsWait:r.yes_after_value,lsUnit:r.yes_after_unit,lsMessage:r.first_message,lsDate:r.first_date,lsImpressionA:r.first_impression_a,lsImpressionB:r.first_impression_b,lsTurning:r.turning_point,lsStoryA:r.partner_story_a,lsStoryB:r.partner_story_b,lsShared:r.shared_story,lsMilestone1:r.milestones?.[0]||'',lsMilestone2:r.milestones?.[1]||'',lsMilestone3:r.milestones?.[2]||''});status('Shared story loaded.');}
+          else {put(JSON.parse(localStorage.getItem(key())||localStorage.getItem('lw:story:private')||'{}'));status('A new page for your story.');}
+          liveChannel=client.channel('story-sync-'+currentGallery.id).on('postgres_changes',{event:'*',schema:'public',table:'relationship_stories',filter:'gallery_id=eq.'+currentGallery.id},ev=>{if(ev.new&&ev.new.updated_by!==session?.user?.id){const r=ev.new;put({lsTitle:r.title,lsMetOn:r.met_on,lsWhere:r.where_met,lsFirst:r.first_move_by,lsAsked:r.asked_first_by,lsYes:r.yes_by,lsWait:r.yes_after_value,lsUnit:r.yes_after_unit,lsMessage:r.first_message,lsDate:r.first_date,lsImpressionA:r.first_impression_a,lsImpressionB:r.first_impression_b,lsTurning:r.turning_point,lsStoryA:r.partner_story_a,lsStoryB:r.partner_story_b,lsShared:r.shared_story,lsMilestone1:r.milestones?.[0]||'',lsMilestone2:r.milestones?.[1]||'',lsMilestone3:r.milestones?.[2]||''});status('Your partner updated the story · synced live.');}}).subscribe();
+        }catch(e){status('Could not load shared story: '+e.message);}return;
+      }
+      try{put(JSON.parse(localStorage.getItem(key())||'{}'));}catch{}status('Private draft Â· saved only in this browser.');
+    };
+    $('lwStoryToggle').onclick=()=>{$('lwStoryPanel').hidden=!$('lwStoryPanel').hidden;if(!$('lwStoryPanel').hidden)load();};
+    ids.forEach(id=>$(id).addEventListener('input',()=>localStorage.setItem(key(),JSON.stringify(get()))));
+    $('psGallerySelect').addEventListener('change',()=>{if(!$('lwStoryPanel').hidden)load();});
+    $('lsSave').onclick=async()=>{
+      const d=get();localStorage.setItem(key(),JSON.stringify(d));
+      if(mode.value!=='shared'||!session||!currentGallery){status('Private draft saved on this browser. Sign in and select a shared gallery to sync.');return;}
+      const row={gallery_id:currentGallery.id,title:d.lsTitle||'How Our Story Began',met_on:d.lsMetOn||null,where_met:d.lsWhere||'',first_move_by:d.lsFirst,asked_first_by:d.lsAsked,yes_by:d.lsYes,yes_after_value:d.lsWait===''?null:Number(d.lsWait),yes_after_unit:d.lsUnit,first_message:d.lsMessage,first_date:d.lsDate,first_impression_a:d.lsImpressionA,first_impression_b:d.lsImpressionB,turning_point:d.lsTurning,partner_story_a:d.lsStoryA,partner_story_b:d.lsStoryB,shared_story:d.lsShared,milestones:[d.lsMilestone1,d.lsMilestone2,d.lsMilestone3].filter(Boolean),updated_by:session.user.id};
+      try{const q=await client.from('relationship_stories').select('id').eq('gallery_id',currentGallery.id).maybeSingle();if(q.error)throw q.error;
+        if(q.data){const u=await client.from('relationship_stories').update(row).eq('gallery_id',currentGallery.id);if(u.error)throw u.error;}
+        else{row.created_by=session.user.id;const i=await client.from('relationship_stories').insert(row);if(i.error)throw i.error;}
+        status('Saved to your shared couple space.');}
+      catch(e){status('Save failed: '+e.message);}
+    };
+    $('lsPrint').onclick=()=>{
+      const d=get(),safe=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/\n/g,'<br>');
+      const fields=[['When we met',d.lsMetOn],['Where we met',d.lsWhere],['Who made the first move',d.lsFirst],['Who asked first',d.lsAsked],['Who said yes',d.lsYes],['How long until yes',d.lsWait+' '+d.lsUnit],['First conversation',d.lsMessage],['First date',d.lsDate],['Partner 1 first impression',d.lsImpressionA],['Partner 2 first impression',d.lsImpressionB],['The turning point',d.lsTurning],['Partner 1 version',d.lsStoryA],['Partner 2 version',d.lsStoryB],['Our shared story',d.lsShared],['Milestones',[d.lsMilestone1,d.lsMilestone2,d.lsMilestone3].filter(Boolean).join('\n')]];
+      const w=window.open('','_blank');if(!w){status('Allow pop-ups to create the PDF.');return;}
+      w.document.write('<!doctype html><html><head><title>'+safe(d.lsTitle||'Our Story')+'</title><style>body{max-width:780px;margin:40px auto;padding:24px;color:#382239;font:16px/1.7 Georgia}h1{font:italic 38px Georgia;color:#963c70}h2{font:italic 20px Georgia;color:#963c70;margin-bottom:3px}section{margin:22px 0;break-inside:avoid}@media print{body{margin:15mm auto}}</style></head><body><h1>'+safe(d.lsTitle||'How Our Story Began')+'</h1>'+fields.filter(x=>x[1]).map(x=>'<section><h2>'+x[0]+'</h2><p>'+safe(x[1])+'</p></section>').join('')+'<footer>Made with love Â· Loversworlds</footer><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>');w.document.close();
+    };
+    if(client)client.auth.onAuthStateChange(()=>{if(!$('lwStoryPanel').hidden)setTimeout(load,150);});
+  }
+  initRelationshipStory();
   const prior=localStorage.getItem("ps_mode");if(prior==="shared")mode.value="shared";
   $("psPrivateHelp").hidden=mode.value!=="private";
   if(mode.value==="shared")$("psConfig")?.classList.add("show");

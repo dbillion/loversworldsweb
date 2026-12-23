@@ -180,3 +180,32 @@ create policy "Uploader or gallery owner can delete memory images" on storage.ob
   or exists(select 1 from public.galleries g where g.id=((storage.foldername(storage.objects.name))[1])::uuid and g.owner_id=(select auth.uid()))
  )
 );
+
+-- Shared relationship story / "How Our Story Began".
+create table if not exists public.relationship_stories (
+ id uuid primary key default gen_random_uuid(), gallery_id uuid not null unique references public.galleries(id) on delete cascade,
+ title text not null default 'How Our Story Began' check(char_length(title) between 1 and 120), met_on date,
+ where_met text not null default '' check(char_length(where_met)<=240),
+ first_move_by text not null default 'not_sure' check(first_move_by in ('partner_a','partner_b','both','not_sure')),
+ asked_first_by text not null default 'not_sure' check(asked_first_by in ('partner_a','partner_b','both','not_sure')),
+ yes_by text not null default 'not_sure' check(yes_by in ('partner_a','partner_b','both','not_sure')),
+ yes_after_value numeric(10,2), yes_after_unit text not null default 'days' check(yes_after_unit in ('minutes','hours','days','weeks','months','years','not_sure')),
+ first_message text not null default '' check(char_length(first_message)<=2000), first_date text not null default '' check(char_length(first_date)<=2000),
+ first_impression_a text not null default '' check(char_length(first_impression_a)<=2000), first_impression_b text not null default '' check(char_length(first_impression_b)<=2000),
+ turning_point text not null default '' check(char_length(turning_point)<=4000), partner_story_a text not null default '' check(char_length(partner_story_a)<=6000),
+ partner_story_b text not null default '' check(char_length(partner_story_b)<=6000), shared_story text not null default '' check(char_length(shared_story)<=10000),
+ milestones jsonb not null default '[]'::jsonb check(jsonb_typeof(milestones)='array'),
+ created_by uuid not null references auth.users(id) on delete cascade, updated_by uuid not null references auth.users(id) on delete cascade,
+ created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create index if not exists relationship_stories_gallery_idx on public.relationship_stories(gallery_id);
+alter table public.relationship_stories enable row level security;
+drop policy if exists "Couple members can read their relationship story" on public.relationship_stories;
+create policy "Couple members can read their relationship story" on public.relationship_stories for select to authenticated using(public.loversworlds_is_gallery_member(gallery_id));
+drop policy if exists "Couple members can create their relationship story" on public.relationship_stories;
+create policy "Couple members can create their relationship story" on public.relationship_stories for insert to authenticated with check(public.loversworlds_is_gallery_member(gallery_id) and created_by=(select auth.uid()) and updated_by=(select auth.uid()));
+drop policy if exists "Couple members can update their relationship story" on public.relationship_stories;
+create policy "Couple members can update their relationship story" on public.relationship_stories for update to authenticated using(public.loversworlds_is_gallery_member(gallery_id)) with check(public.loversworlds_is_gallery_member(gallery_id) and updated_by=(select auth.uid()));
+grant select,insert,update on public.relationship_stories to authenticated;
+revoke all on public.relationship_stories from anon;
+do $$ begin if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='relationship_stories') then alter publication supabase_realtime add table public.relationship_stories; end if; end $$;

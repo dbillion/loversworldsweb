@@ -51,3 +51,10 @@ A Cloudflare Pages project named `loversworlds` has been created at https://love
 - `index.original.html` preserves the untouched original experience.
 - Git history preserves earlier versions and allows rollback.
 - Private-browser photos remain local; account-gallery photos are stored in Supabase and never committed to GitHub.
+
+## How Our Story Began
+- Couples can record when and where they met, who made the first move, who asked first, who said yes, and how long it took.
+- Includes first conversation/date, each partner's first impression, the turning point, separate partner narratives, a shared story, and three milestones.
+- Private drafts are saved in the current browser. For cross-device collaboration, sign in, switch Photo memories to Shared, create a shared gallery, and invite the other partner using their email address.
+- Shared stories are stored in `public.relationship_stories`, protected by row-level security so only shared-gallery members can read or edit them. Realtime updates are enabled for the story table.
+- The story can be printed or saved as PDF from the browser print dialog.
