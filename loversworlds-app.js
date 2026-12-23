@@ -7,8 +7,29 @@
   const MAX_FILES = 12, MAX_BYTES = 8 * 1024 * 1024;
   const studio = $("photoStudio"), grid = $("psGrid"), status = $("psStatus");
   const mode = $("psMode");
-  let dbPromise, client = null, session = null, currentGallery = null, galleries = [];
+  let dbPromise, client = null, session = null, currentGallery = null, galleries = [], galleryChannel = null, activeRealtimeGallery = null, joiningInvite = false;
   const say = message => { status.textContent = message; };
+  function notifyPartner(title, body) {
+    const live = $("psLiveStatus"); if (live) live.textContent = body;
+    if ("Notification" in window && Notification.permission === "granted") { try { new Notification(title, { body, tag: "loversworlds-live-" + (currentGallery?.id || "general") }); } catch {} }
+  }
+  async function disconnectGalleryRealtime() { if (galleryChannel && client) await client.removeChannel(galleryChannel); galleryChannel=null; activeRealtimeGallery=null; }
+  async function connectGalleryRealtime() {
+    if (!client || !session || !currentGallery || mode.value !== "shared") { await disconnectGalleryRealtime(); return; }
+    if (galleryChannel && activeRealtimeGallery === currentGallery.id) return;
+    await disconnectGalleryRealtime(); const galleryId=currentGallery.id; activeRealtimeGallery=galleryId;
+    galleryChannel=client.channel("gallery-live-"+galleryId).on("postgres_changes",{event:"*",schema:"public",table:"gallery_photos",filter:"gallery_id=eq."+galleryId},async payload=>{
+      const row=payload.new||payload.old||{};
+      if(row.uploaded_by!==session?.user?.id){const action=payload.eventType==="INSERT"?"added a photograph":payload.eventType==="DELETE"?"removed a photograph":"updated a photograph";notifyPartner("A new Loversworlds update","Your partner "+action+".");}
+      try{await loadPhotos();}catch(e){say("Live update received; refresh to reload photos: "+e.message);}
+    }).subscribe(state=>{const live=$("psLiveStatus");if(live&&activeRealtimeGallery===galleryId)live.textContent=state==="SUBSCRIBED"?"● Live updates connected":state==="CHANNEL_ERROR"?"Live updates reconnecting…":"Connecting live updates…";});
+  }
+  async function joinPendingGuestInvite() {
+    const token=sessionStorage.getItem("lw_pending_guest_invite");if(!token||!session||joiningInvite)return;joiningInvite=true;
+    try{const {data,error}=await client.rpc("join_loversworlds_gallery",{p_token:token});if(error)throw error;currentGallery={id:data};sessionStorage.removeItem("lw_pending_guest_invite");history.replaceState({},"",location.pathname+location.hash);notifyPartner("Gallery joined","You joined the shared gallery. Live updates are ready.");}
+    catch(e){sessionStorage.removeItem("lw_pending_guest_invite");history.replaceState({},"",location.pathname+location.hash);say("Could not join this guest gallery: "+e.message);}
+    finally{joiningInvite=false;}
+  }
   const db = () => dbPromise ||= new Promise((resolve, reject) => {
     const req = indexedDB.open("our-universe-photo-memories", 1);
     req.onupgradeneeded = () => req.result.createObjectStore("photos", { keyPath: "id" });
@@ -116,10 +137,12 @@
     currentGallery=galleries.find(g=>g.id===previous) || galleries[0] || null;
     if(currentGallery) select.value=currentGallery.id;
     $("psGalleryTools").hidden=!currentGallery;
-    $("psInvitePanel").hidden=!currentGallery || currentGallery.owner_id!==session?.user?.id;
+    $("psInvitePanel").hidden=!currentGallery || currentGallery.visibility!=="shared";
+    $("psOwnerEmailInvite").hidden=!currentGallery || currentGallery.owner_id!==session?.user?.id;
+    $("psGuestInvite").hidden=!currentGallery || currentGallery.owner_id!==session?.user?.id;
     $("psCreateGalleryHint").hidden=!!currentGallery;
     if(currentGallery) await loadPhotos();
-    else {grid.replaceChildren();const e=document.createElement("div");e.className="ps-empty";e.textContent="Create your first gallery to begin.";grid.append(e);}
+    else {await disconnectGalleryRealtime();grid.replaceChildren();const e=document.createElement("div");e.className="ps-empty";e.textContent="Create your first gallery to begin.";grid.append(e);}
   }
   async function loadPhotos() {
     if(!currentGallery){render([],true);return;}
@@ -127,6 +150,7 @@
     const items=await Promise.all(rows.map(async row=>({...row,signedUrl:await signedUrl(row.storage_path)})));
     render(items,true);
     say(items.length+" photograph(s) · "+currentGallery.name+" · secure member access");
+    await connectGalleryRealtime();
   }
   async function refresh() {
     try {
@@ -140,6 +164,7 @@
       if(!client){say("Shared galleries need a connection. Check the site configuration.");return;}
       setAuthUI();
       if(!session){render([]);say("Sign in to create, access or contribute to a gallery.");return;}
+      await joinPendingGuestInvite();
       await client.rpc("accept_loversworlds_invites");
       await loadGalleries();
     } catch(e) { say(e.message || "Unable to load memories."); }
@@ -154,7 +179,7 @@
   }
   $("photoOpenBtn").onclick=()=>{studio.classList.add("open");refresh();};
   $("psClose").onclick=()=>studio.classList.remove("open");
-  mode.onchange=()=>{localStorage.setItem("ps_mode",mode.value);refresh();};
+  mode.onchange=()=>{localStorage.setItem("ps_mode",mode.value);if(mode.value==="private")disconnectGalleryRealtime();refresh();};
   $("psFiles").onchange=async e=>{
     const files=[...e.target.files];e.target.value="";
     if(files.length<1){say("Choose at least one photograph.");return;}
@@ -210,7 +235,19 @@
       await loadGalleries();say("Gallery created. "+(visibility==="shared"?"Invite people by email to collaborate.":"Only your account can access this gallery."));
     } catch(e){say("Could not create gallery: "+e.message);}
   };
-  $("psGallerySelect").onchange=async()=>{currentGallery=galleries.find(g=>g.id===$("psGallerySelect").value)||null;$("psInvitePanel").hidden=!currentGallery||currentGallery.owner_id!==session?.user?.id;await loadPhotos();};
+  $("psGallerySelect").onchange=async()=>{currentGallery=galleries.find(g=>g.id===$("psGallerySelect").value)||null;$("psInvitePanel").hidden=!currentGallery||currentGallery.visibility!=="shared";$("psOwnerEmailInvite").hidden=!currentGallery||currentGallery.owner_id!==session?.user?.id;$("psGuestInvite").hidden=!currentGallery||currentGallery.owner_id!==session?.user?.id;await loadPhotos();};
+  $("psGuestInvite").onclick=async()=>{
+    if(!currentGallery||currentGallery.visibility!=="shared"){say("Select a shared gallery first.");return;}
+    const button=$("psGuestInvite");button.disabled=true;
+    try{const {data,error}=await client.rpc("create_loversworlds_guest_invite",{p_gallery_id:currentGallery.id});if(error)throw error;const link=new URL(location.href);link.searchParams.set("join",data);
+      try{await navigator.clipboard.writeText(link.toString());say("One-use guest invitation copied. It expires in 7 days. Send it to your partner.");}
+      catch{prompt("Copy this one-use guest invitation link:",link.toString());say("Guest invitation created. It expires in 7 days.");}
+    }catch(e){say("Could not create guest invitation: "+e.message);}finally{button.disabled=false;}
+  };
+  $("psEnableNotifications").onclick=async()=>{
+    if(!( "Notification" in window)){say("This browser does not support desktop notifications. Live updates will still appear on the page.");return;}
+    try{const permission=await Notification.requestPermission();say(permission==="granted"?"Browser notifications enabled.":"Browser notifications were not enabled; in-page updates remain active.");}catch(e){say("Notification permission could not be requested: "+e.message);}
+  };
   $("psInvite").onclick=async()=>{
     const email=$("psInviteEmail").value.trim();if(!email||!currentGallery)return;
     try {
@@ -221,6 +258,8 @@
     } catch(e){say("Invite failed: "+e.message);}
   };
   $("psRefresh").onclick=refresh;
+  const incomingGuestInvite=new URLSearchParams(location.search).get("join");
+  if(incomingGuestInvite)sessionStorage.setItem("lw_pending_guest_invite",incomingGuestInvite);
   if(URL && KEY && window.supabase?.createClient){
     client=window.supabase.createClient(URL,KEY,{auth:{flowType:"pkce",autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
     client.auth.getSession().then(({data})=>{session=data.session;setAuthUI();refresh();});
@@ -239,7 +278,7 @@
         try{const q=await client.from('relationship_stories').select('*').eq('gallery_id',currentGallery.id).maybeSingle();if(q.error)throw q.error;
           if(q.data){const r=q.data;put({lsTitle:r.title,lsMetOn:r.met_on,lsWhere:r.where_met,lsFirst:r.first_move_by,lsAsked:r.asked_first_by,lsYes:r.yes_by,lsWait:r.yes_after_value,lsUnit:r.yes_after_unit,lsMessage:r.first_message,lsDate:r.first_date,lsImpressionA:r.first_impression_a,lsImpressionB:r.first_impression_b,lsTurning:r.turning_point,lsStoryA:r.partner_story_a,lsStoryB:r.partner_story_b,lsShared:r.shared_story,lsMilestone1:r.milestones?.[0]||'',lsMilestone2:r.milestones?.[1]||'',lsMilestone3:r.milestones?.[2]||''});status('Shared story loaded.');}
           else {put(JSON.parse(localStorage.getItem(key())||localStorage.getItem('lw:story:private')||'{}'));status('A new page for your story.');}
-          liveChannel=client.channel('story-sync-'+currentGallery.id).on('postgres_changes',{event:'*',schema:'public',table:'relationship_stories',filter:'gallery_id=eq.'+currentGallery.id},ev=>{if(ev.new&&ev.new.updated_by!==session?.user?.id){const r=ev.new;put({lsTitle:r.title,lsMetOn:r.met_on,lsWhere:r.where_met,lsFirst:r.first_move_by,lsAsked:r.asked_first_by,lsYes:r.yes_by,lsWait:r.yes_after_value,lsUnit:r.yes_after_unit,lsMessage:r.first_message,lsDate:r.first_date,lsImpressionA:r.first_impression_a,lsImpressionB:r.first_impression_b,lsTurning:r.turning_point,lsStoryA:r.partner_story_a,lsStoryB:r.partner_story_b,lsShared:r.shared_story,lsMilestone1:r.milestones?.[0]||'',lsMilestone2:r.milestones?.[1]||'',lsMilestone3:r.milestones?.[2]||''});status('Your partner updated the story · synced live.');}}).subscribe();
+          liveChannel=client.channel('story-sync-'+currentGallery.id).on('postgres_changes',{event:'*',schema:'public',table:'relationship_stories',filter:'gallery_id=eq.'+currentGallery.id},ev=>{if(ev.new&&ev.new.updated_by!==session?.user?.id){const r=ev.new;put({lsTitle:r.title,lsMetOn:r.met_on,lsWhere:r.where_met,lsFirst:r.first_move_by,lsAsked:r.asked_first_by,lsYes:r.yes_by,lsWait:r.yes_after_value,lsUnit:r.yes_after_unit,lsMessage:r.first_message,lsDate:r.first_date,lsImpressionA:r.first_impression_a,lsImpressionB:r.first_impression_b,lsTurning:r.turning_point,lsStoryA:r.partner_story_a,lsStoryB:r.partner_story_b,lsShared:r.shared_story,lsMilestone1:r.milestones?.[0]||'',lsMilestone2:r.milestones?.[1]||'',lsMilestone3:r.milestones?.[2]||''});status('Your partner updated the story · synced live.');notifyPartner('Your love story was updated','Your partner updated your shared story.');}}).subscribe();
         }catch(e){status('Could not load shared story: '+e.message);}return;
       }
       try{put(JSON.parse(localStorage.getItem(key())||'{}'));}catch{}status('Private draft Â· saved only in this browser.');

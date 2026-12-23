@@ -64,3 +64,10 @@ A Cloudflare Pages project named `loversworlds` has been created at https://love
 - Guests can create galleries, upload memories, write relationship stories, and invite a partner by email to a shared gallery.
 - Guest identities are temporary and device/browser-bound. Signing out, clearing browser data, or switching devices loses access to that guest identity and its galleries. Guests should not sign out until an account-linking/upgrade flow is available.
 - Enable **Authentication > Sign In / Providers > Allow anonymous sign-ins** in the Supabase project `ilouaifixzixxvygdnnl` before guest sign-in will work. Supabase recommends CAPTCHA/abuse protection before public production rollout. Supabase recommends CAPTCHA/abuse protection before public production rollout.
+
+
+## Live guest collaboration
+
+Shared galleries support one-use guest invitation links. The owner can copy a link from the shared gallery; the invited person opens it, creates a guest account if needed, and joins the same gallery. Links expire after seven days and can be redeemed once. Gallery photo changes and shared-story edits are delivered through Supabase Realtime WebSockets. In-page notices appear immediately, and optional browser notifications work while the site is open. Browser push notifications after the site is closed are not included. Guest identities remain tied to their browser and cannot be recovered after sign-out or browser-data loss.
+
+Apply `supabase-realtime-collaboration.sql` to reproduce the additional database schema and Realtime publication setup.\n
