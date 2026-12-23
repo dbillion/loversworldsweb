@@ -58,3 +58,9 @@ A Cloudflare Pages project named `loversworlds` has been created at https://love
 - Private drafts are saved in the current browser. For cross-device collaboration, sign in, switch Photo memories to Shared, create a shared gallery, and invite the other partner using their email address.
 - Shared stories are stored in `public.relationship_stories`, protected by row-level security so only shared-gallery members can read or edit them. Realtime updates are enabled for the story table.
 - The story can be printed or saved as PDF from the browser print dialog.
+
+## Guest accounts
+- Visitors can choose **Continue as guest** in Shared mode; the site calls Supabase Auth `signInAnonymously()` and gives each browser a separate authenticated identity.
+- Guests can create galleries, upload memories, write relationship stories, and invite a partner by email to a shared gallery.
+- Guest identities are temporary and device/browser-bound. Signing out, clearing browser data, or switching devices loses access to that guest identity and its galleries. Guests should not sign out until an account-linking/upgrade flow is available.
+- Enable **Authentication > Sign In / Providers > Allow anonymous sign-ins** in the Supabase project `ilouaifixzixxvygdnnl` before guest sign-in will work. Supabase recommends CAPTCHA/abuse protection before public production rollout. Supabase recommends CAPTCHA/abuse protection before public production rollout.

@@ -45,8 +45,11 @@
     $("psLoginPanel").hidden = !!session;
     $("psAccountPanel").hidden = !session;
     $("psGalleryPanel").hidden = !session;
-    $("psUserEmail").textContent = session?.user?.email || "";
-    $("psBadge").textContent = session ? "SIGNED IN" : "SIGN IN REQUIRED";
+    const guest = !!session?.user?.is_anonymous;
+    $("psUserEmail").textContent = session?.user?.email || (guest ? "Guest account" : "");
+    $("psAccountLabel").firstChild.textContent = guest ? "Browsing as " : "Signed in as ";
+    $("psGuestWarning").hidden = !guest;
+    $("psBadge").textContent = guest ? "GUEST ACCOUNT" : session ? "SIGNED IN" : "SIGN IN REQUIRED";
   }
   async function api(path, options={}) {
     const response = await fetch(URL + path, {
@@ -172,6 +175,19 @@
       say("Your photographs are ready. Let the memories move."); await refresh();
     } catch(err){say("Upload failed: "+err.message);}
   };
+  $("psGuest").onclick=async()=>{
+    if(!client){say("Guest accounts need a Supabase connection.");return;}
+    const button=$("psGuest");button.disabled=true;button.textContent="Creating your guest space...";
+    try{
+      const {data,error}=await client.auth.signInAnonymously({options:{data:{display_name:"Loversworlds Guest"}}});
+      if(error)throw error;
+      session=data.session;setAuthUI();await refresh();
+      say("Welcome! Your temporary guest account is ready. Keep this browser session to retain access.");
+    }catch(e){
+      const msg=String(e.message||e);
+      say(/anonymous|disabled/i.test(msg)?"Guest sign-in is not enabled in Supabase yet. Enable Authentication > Sign In / Providers > Allow anonymous sign-ins, then try again.":"Guest sign-in failed: "+msg);
+    }finally{button.disabled=false;button.textContent="Continue as guest - no email needed";}
+  };
   $("psSendMagicLink").onclick=async()=>{
     const email=$("psEmail").value.trim();if(!email){say("Enter your email address first.");return;}
     try {const {error}=await client.auth.signInWithOtp({email,options:{emailRedirectTo:REDIRECT}});if(error)throw error;say("Sign-in link sent to "+email+". Open it on this device to continue.");}
@@ -183,7 +199,7 @@
   }
   $("psGoogle").onclick=()=>oauth("google");
   $("psApple").onclick=()=>oauth("apple");
-  $("psSignOut").onclick=async()=>{await client.auth.signOut();session=null;setAuthUI();refresh();};
+  $("psSignOut").onclick=async()=>{if(session?.user?.is_anonymous&&!confirm("This is a temporary guest account. Signing out will permanently lose access to its galleries and story on this browser. Continue?"))return;await client.auth.signOut();session=null;setAuthUI();refresh();};
   $("psCreateGallery").onclick=async()=>{
     const name=$("psNewGalleryName").value.trim();if(!name){say("Give your gallery a name.");return;}
     try {
